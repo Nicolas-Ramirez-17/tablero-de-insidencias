@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero de Incidencias de Vehículos Eléctricos</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --border:         rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --series-4: #eda100;
+    --series-5: #e87ba4;
+    --series-6: #008300;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-serious: #ec835a;
+    --status-critical: #d03b3b;
+    --radius: 12px;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1: #1a1a19; --page-plane: #0d0d0d;
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --gridline: #2c2c2a; --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+    --series-4: #c98500; --series-5: #d55181; --series-6: #008300;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page-plane); color: var(--text-primary); }
+  header { padding: 22px 32px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  header h1 { margin:0; font-size: 21px; }
+  header p { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+  .btn { border:1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius:8px; padding:9px 16px; font-size:13px; cursor:pointer; font-weight:600; }
+  .btn.primary { background: var(--series-1); color:#fff; border-color: var(--series-1); }
+  main { padding: 24px 32px 48px; max-width: 1200px; margin: 0 auto; }
+
+  .stat-row { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:14px; margin-bottom:24px; }
+  .stat-tile { background: var(--surface-1); border:1px solid var(--border); border-radius: var(--radius); padding:16px 18px; }
+  .stat-tile .label { font-size:12px; color: var(--text-muted); margin-bottom:6px; }
+  .stat-tile .value { font-size:28px; font-weight:600; }
+
+  .charts-row { display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-bottom:24px; }
+  @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+  figure { background: var(--surface-1); border:1px solid var(--border); border-radius: var(--radius); padding:16px 18px; margin:0; }
+  figcaption { font-size:13px; font-weight:600; margin-bottom:10px; }
+  .bar-row { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:12px; }
+  .bar-row .bar-label { width:100px; color: var(--text-secondary); flex-shrink:0; }
+  .bar-track { flex:1; background: var(--gridline); border-radius:4px; height:14px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:4px; }
+  .bar-value { width:22px; text-align:right; font-variant-numeric: tabular-nums; }
+
+  .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px; padding:12px 14px; background: var(--surface-1); border:1px solid var(--border); border-radius: var(--radius); }
+  .filters label { font-size:12px; color: var(--text-secondary); display:flex; flex-direction:column; gap:4px; }
+  .filters select { padding:6px 8px; border-radius:6px; border:1px solid var(--border); background: var(--page-plane); color: var(--text-primary); font-size:13px; }
+  .filters .count { margin-left:auto; font-size:12px; color: var(--text-muted); }
+
+  table.data-table { width:100%; border-collapse:collapse; font-size:13px; background: var(--surface-1); border:1px solid var(--border); border-radius: var(--radius); overflow:hidden; }
+  table.data-table th, table.data-table td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--gridline); }
+  table.data-table th { color: var(--text-muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
+  table.data-table tbody tr:last-child td { border-bottom:none; }
+
+  .badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; border:1px solid var(--border); }
+  .badge .dot { width:7px; height:7px; border-radius:50%; }
+  .badge.alta { color: var(--status-critical); } .badge.alta .dot { background: var(--status-critical); }
+  .badge.media { color:#7a5600; } :root[data-theme="dark"] .badge.media { color: var(--status-warning); } .badge.media .dot { background: var(--status-warning); }
+  .badge.baja { color: var(--status-good); } .badge.baja .dot { background: var(--status-good); }
+  .badge.pendiente { color: var(--status-critical); } .badge.pendiente .dot { background: var(--status-critical); }
+  .badge.en_proceso { color:#7a5600; } :root[data-theme="dark"] .badge.en_proceso { color: var(--status-warning); } .badge.en_proceso .dot { background: var(--status-warning); }
+  .badge.resuelta { color: var(--status-good); } .badge.resuelta .dot { background: var(--status-good); }
+
+  .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center; z-index:50; }
+  .modal-backdrop.open { display:flex; }
+  .modal { background: var(--surface-1); border-radius: var(--radius); padding:22px 24px; width:420px; max-width:92vw; border:1px solid var(--border); }
+  .modal h2 { margin:0 0 14px; font-size:16px; }
+  .modal form { display:grid; gap:10px; }
+  .modal label { font-size:12px; color: var(--text-secondary); display:flex; flex-direction:column; gap:4px; }
+  .modal input, .modal select, .modal textarea { padding:7px 9px; border-radius:6px; border:1px solid var(--border); background: var(--page-plane); color: var(--text-primary); font-size:13px; font-family:inherit; }
+  .modal .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+  .modal .error { color: var(--status-critical); font-size:12px; display:none; }
+
+  footer { text-align:center; font-size:11px; color: var(--text-muted); padding:16px 0 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Tablero de Incidencias de Vehículos Eléctricos</h1>
+    <p>Datos leídos en vivo desde Amazon DynamoDB (tabla <code>Incidencias_BYD</code>) vía API REST Flask.</p>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn" id="themeToggle" type="button">Modo oscuro</button>
+    <button class="btn primary" id="openModal" type="button">+ Registrar incidencia</button>
+  </div>
+</header>
+
+<main>
+  <div class="stat-row" id="statRow"></div>
+
+  <div class="charts-row">
+    <figure><figcaption>Incidencias por tipo</figcaption><div id="chartTipo"></div></figure>
+    <figure><figcaption>Incidencias por estado</figcaption><div id="chartEstado"></div></figure>
+    <figure><figcaption>Incidencias por prioridad</figcaption><div id="chartPrioridad"></div></figure>
+  </div>
+
+  <div class="filters">
+    <label>Estado <select id="filterEstado"><option value="">Todos</option></select></label>
+    <label>Prioridad <select id="filterPrioridad"><option value="">Todas</option></select></label>
+    <label>Tipo <select id="filterTipo"><option value="">Todos</option></select></label>
+    <span class="count" id="resultCount"></span>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr><th>Vehículo</th><th>Tipo</th><th>Fecha</th><th>Ubicación</th><th>Prioridad</th><th>Estado</th></tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</main>
+
+<footer>Tablero conectado a DynamoDB vía Flask · Endpoint API: /api/incidencias</footer>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2>Registrar nueva incidencia</h2>
+    <form id="incidentForm">
+      <label>Vehículo
+        <input type="text" name="vehiculo" placeholder="Ej: BYD Dolphin – Placa OMZ-220" required>
+      </label>
+      <label>Tipo de incidencia
+        <select name="tipo" required>
+          <option value="falla_bateria">Falla de batería</option>
+          <option value="falla_motor">Falla de motor</option>
+          <option value="falla_electronica">Falla electrónica</option>
+          <option value="incendio">Incendio / humo</option>
+          <option value="accidente">Accidente</option>
+          <option value="recall">Recall</option>
+          <option value="mantenimiento">Mantenimiento</option>
+        </select>
+      </label>
+      <label>Fecha
+        <input type="date" name="fecha" required>
+      </label>
+      <label>Ubicación
+        <input type="text" name="ubicacion" placeholder="Ej: Bogotá – Patio Norte" required>
+      </label>
+      <label>Prioridad
+        <select name="prioridad" required>
+          <option value="alta">Alta</option>
+          <option value="media">Media</option>
+          <option value="baja">Baja</option>
+        </select>
+      </label>
+      <label>Estado
+        <select name="estado" required>
+          <option value="pendiente">Pendiente</option>
+          <option value="en_proceso">En proceso</option>
+          <option value="resuelta">Resuelta</option>
+        </select>
+      </label>
+      <label>Descripción
+        <textarea name="descripcion" rows="2"></textarea>
+      </label>
+      <div class="error" id="formError"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="cancelModal">Cancelar</button>
+        <button type="submit" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const TIPO_LABELS = { falla_bateria:"Falla de batería", falla_motor:"Falla de motor", falla_electronica:"Falla electrónica", incendio:"Incendio / humo", accidente:"Accidente", recall:"Recall", mantenimiento:"Mantenimiento" };
+const ESTADO_LABELS = { pendiente:"Pendiente", en_proceso:"En proceso", resuelta:"Resuelta" };
+const PRIORIDAD_LABELS = { alta:"Alta", media:"Media", baja:"Baja" };
+const TIPO_COLORS = { falla_bateria:"var(--series-1)", falla_motor:"var(--series-2)", falla_electronica:"var(--series-3)", incendio:"var(--series-4)", accidente:"var(--series-5)", recall:"var(--series-6)", mantenimiento:"var(--series-1)" };
+const ESTADO_COLORS = { pendiente:"var(--status-critical)", en_proceso:"var(--status-warning)", resuelta:"var(--status-good)" };
+const PRIORIDAD_COLORS = { alta:"var(--status-critical)", media:"var(--status-warning)", baja:"var(--status-good)" };
+
+let currentData = [];
+
+async function fetchStats() {
+  const res = await fetch("/api/stats");
+  const stats = await res.json();
+  document.getElementById("statRow").innerHTML = `
+    <div class="stat-tile"><div class="label">Total de incidencias</div><div class="value">${stats.total}</div></div>
+    <div class="stat-tile"><div class="label">Pendientes</div><div class="value">${stats.pendientes}</div></div>
+    <div class="stat-tile"><div class="label">Alta prioridad</div><div class="value">${stats.altaPrioridad}</div></div>
+    <div class="stat-tile"><div class="label">Solucionadas</div><div class="value">${stats.resueltas}</div></div>
+  `;
+  renderBarChart("chartTipo", stats.porTipo, TIPO_LABELS, TIPO_COLORS);
+  renderBarChart("chartEstado", stats.porEstado, ESTADO_LABELS, ESTADO_COLORS);
+  renderBarChart("chartPrioridad", stats.porPrioridad, PRIORIDAD_LABELS, PRIORIDAD_COLORS);
+}
+
+function renderBarChart(containerId, counts, labels, colors) {
+  const entries = Object.entries(counts);
+  if (!entries.length) { document.getElementById(containerId).innerHTML = "<p style='font-size:12px;color:var(--text-muted)'>Sin datos</p>"; return; }
+  const max = Math.max(...entries.map(e => e[1]));
+  document.getElementById(containerId).innerHTML = entries.map(([k, v]) => `
+    <div class="bar-row">
+      <span class="bar-label">${labels[k] || k}</span>
+      <span class="bar-track"><span class="bar-fill" style="width:${(v/max)*100}%; background:${colors[k] || 'var(--series-1)'}"></span></span>
+      <span class="bar-value">${v}</span>
+    </div>`).join("");
+}
+
+async function fetchIncidencias() {
+  const estado = document.getElementById("filterEstado").value;
+  const prioridad = document.getElementById("filterPrioridad").value;
+  const tipo = document.getElementById("filterTipo").value;
+  const params = new URLSearchParams();
+  if (estado) params.set("estado", estado);
+  if (prioridad) params.set("prioridad", prioridad);
+  if (tipo) params.set("tipo", tipo);
+  const res = await fetch("/api/incidencias?" + params.toString());
+  currentData = await res.json();
+  renderTable();
+}
+
+function renderTable() {
+  document.getElementById("resultCount").textContent = `${currentData.length} incidencia(s)`;
+  document.getElementById("tableBody").innerHTML = currentData.map(i => `
+    <tr>
+      <td>${i.vehiculo}</td>
+      <td>${TIPO_LABELS[i.tipo] || i.tipo}</td>
+      <td>${i.fecha}</td>
+      <td>${i.ubicacion}</td>
+      <td><span class="badge ${i.prioridad}"><span class="dot"></span>${PRIORIDAD_LABELS[i.prioridad]}</span></td>
+      <td><span class="badge ${i.estado}"><span class="dot"></span>${ESTADO_LABELS[i.estado]}</span></td>
+    </tr>`).join("") || `<tr><td colspan="6" style="color:var(--text-muted)">Sin incidencias que coincidan con los filtros.</td></tr>`;
+}
+
+function populateFilterOptions() {
+  const fill = (id, map) => {
+    const sel = document.getElementById(id);
+    Object.entries(map).forEach(([k, v]) => {
+      const opt = document.createElement("option");
+      opt.value = k; opt.textContent = v;
+      sel.appendChild(opt);
+    });
+  };
+  fill("filterEstado", ESTADO_LABELS);
+  fill("filterPrioridad", PRIORIDAD_LABELS);
+  fill("filterTipo", TIPO_LABELS);
+}
+
+document.getElementById("themeToggle").addEventListener("click", () => {
+  const root = document.documentElement;
+  const isDark = root.getAttribute("data-theme") === "dark";
+  root.setAttribute("data-theme", isDark ? "light" : "dark");
+  document.getElementById("themeToggle").textContent = isDark ? "Modo oscuro" : "Modo claro";
+});
+
+["filterEstado", "filterPrioridad", "filterTipo"].forEach(id =>
+  document.getElementById(id).addEventListener("change", fetchIncidencias));
+
+const backdrop = document.getElementById("modalBackdrop");
+document.getElementById("openModal").addEventListener("click", () => backdrop.classList.add("open"));
+document.getElementById("cancelModal").addEventListener("click", () => backdrop.classList.remove("open"));
+
+document.getElementById("incidentForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const errorEl = document.getElementById("formError");
+  errorEl.style.display = "none";
+  try {
+    const res = await fetch("/api/incidencias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      errorEl.textContent = err.error || "Error al guardar";
+      errorEl.style.display = "block";
+      return;
+    }
+    form.reset();
+    backdrop.classList.remove("open");
+    await fetchStats();
+    await fetchIncidencias();
+  } catch (err) {
+    errorEl.textContent = "No se pudo conectar con el servidor.";
+    errorEl.style.display = "block";
+  }
+});
+
+populateFilterOptions();
+fetchStats();
+fetchIncidencias();
+</script>
+
+</body>
+</html>
